@@ -2,7 +2,7 @@
   "mcpServers": {
     "flowmaps": {
       "type": "http",
-      "url": "${user_config.server_url}"
+      "url": "https://mcp.flowmaps.ai/mcp"
     }
   }
 }

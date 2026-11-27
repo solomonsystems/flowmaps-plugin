@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { serverFor } from "../lib/config.mjs";
 import { KeychainUnavailable } from "../lib/keychain.mjs";
 
 export const SENTINEL = `sentinel-token-${randomBytes(8).toString("hex")}`;
@@ -135,6 +134,11 @@ export async function fakeServer(t, options = {}) {
   }
 
   return { base, mcpUrl: `${base}/mcp`, calls, tokens, authorize, hintCalls: () => calls.filter((c) => c.path === "/mcp" && c.body.includes('"tools/call"')) };
+}
+
+// A server object for the local fake. Only tests build one: the shipped plugin knows just one server.
+export function serverFor(mcpUrl) {
+  return { mcpUrl, clientId: new URL("/oauth/flowmaps-plugin.json", mcpUrl).href };
 }
 
 // An in-memory keychain for in-process tests. options.delayMs slows reads; options.unavailable makes them fail.

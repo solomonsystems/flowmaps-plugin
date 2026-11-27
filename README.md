@@ -57,9 +57,9 @@ When the access token expires, the plugin refreshes it in the background and ski
 
 `flowmaps status` tells you whether you're signed in.
 
-## Self-hosted or test servers
+## Which server
 
-The plugin's **Server address** setting (in `/plugin`, under the flowmaps plugin's settings) is for self-hosted or test servers only. It points both the MCP server and the hints at that address. Then sign in with `flowmaps login --server-url <the same address>`. Leave it as is to use Flowmaps.
+The plugin talks only to Flowmaps at `https://mcp.flowmaps.ai`. There is no setting or option to point it anywhere else, so a project's settings can't send your repo names and paths to another server.
 
 ## How it's built
 

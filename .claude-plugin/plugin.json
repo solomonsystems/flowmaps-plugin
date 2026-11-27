@@ -22,13 +22,5 @@
       "mcp.flowmaps.ai",
       "api.descope.com"
     ]
-  },
-  "userConfig": {
-    "server_url": {
-      "type": "string",
-      "title": "Server address",
-      "description": "For self-hosted or test servers only. Leave as is to use Flowmaps.",
-      "default": "https://mcp.flowmaps.ai/mcp"
-    }
   }
 }

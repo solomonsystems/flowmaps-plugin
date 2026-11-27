@@ -79,12 +79,15 @@ function runBinary(args, stdin = "") {
   });
 }
 
-test("login refuses a server address that isn't https", async (t) => {
+test("commands refuse any option, so nothing can name another server", async (t) => {
   const fake = await fakeServer(t);
   const { server, ...deps } = hookDeps(t, fake);
-  const result = await runMain(["login", "--server-url", "http://plain.example/mcp"], deps);
-  assert.equal(result.code, 1);
-  assert.match(result.stderr, /https/);
+  for (const command of ["login", "logout", "status", "refresh"]) {
+    const result = await runMain([command, "--server-url", "https://evil.example/mcp"], deps);
+    assert.equal(result.code, 1, command);
+    assert.match(result.stderr, /takes no options/, command);
+  }
+  assert.equal(fake.calls.length, 0);
   assert.ok(server);
 });
 

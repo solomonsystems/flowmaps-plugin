@@ -3,9 +3,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { serverFor } from "../lib/config.mjs";
 import { refreshNow } from "../lib/refresh.mjs";
-import { fakeServer, memoryKeychain, recordFor, signedIn, tempDir, TEST_POLICY } from "./helpers.mjs";
+import { fakeServer, memoryKeychain, recordFor, serverFor, signedIn, tempDir, TEST_POLICY } from "./helpers.mjs";
 
 async function setup(t, options = {}) {
   const fake = await fakeServer(t, options);

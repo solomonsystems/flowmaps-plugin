@@ -3,10 +3,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { AUTH_POLICY, clientIdFor, DECLARED_HOSTS, PRODUCTION_MCP_URL, selectServer, serverFor } from "../lib/config.mjs";
+import * as config from "../lib/config.mjs";
+import { AUTH_POLICY, DECLARED_HOSTS, SERVER } from "../lib/config.mjs";
 import { login } from "../lib/login.mjs";
 import { checkedUrl, discover, startCallbackServer } from "../lib/oauth.mjs";
-import { fakeServer, memoryKeychain, SENTINEL, TEST_POLICY } from "./helpers.mjs";
+import { fakeServer, memoryKeychain, SENTINEL, serverFor, TEST_POLICY } from "./helpers.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -89,14 +90,22 @@ test("the callback server times out and ignores other paths", async () => {
   await assert.rejects(callback.code, /timed out/);
 });
 
-test("server: production by default; the option takes any https address and nothing else", () => {
-  assert.equal(selectServer({}).mcpUrl, PRODUCTION_MCP_URL);
-  assert.equal(selectServer({}).clientId, "https://mcp.flowmaps.ai/oauth/flowmaps-plugin.json");
-  assert.equal(selectServer({ CLAUDE_PLUGIN_OPTION_SERVER_URL: "https://flowmaps.internal.example/mcp" }).clientId, "https://flowmaps.internal.example/oauth/flowmaps-plugin.json");
-  assert.equal(selectServer({ CLAUDE_PLUGIN_OPTION_SERVER_URL: "http://flowmaps.internal.example/mcp" }), null);
-  assert.equal(selectServer({ CLAUDE_PLUGIN_OPTION_SERVER_URL: "https://user:pw@x.example/mcp" }), null);
-  assert.equal(selectServer({}, "not a url"), null);
-  assert.equal(clientIdFor("https://a.example/mcp"), "https://a.example/oauth/flowmaps-plugin.json");
+test("the only server is production: no option, no flag, nothing that builds another", () => {
+  assert.deepEqual({ ...SERVER }, { mcpUrl: "https://mcp.flowmaps.ai/mcp", clientId: "https://mcp.flowmaps.ai/oauth/flowmaps-plugin.json" });
+  assert.ok(Object.isFrozen(SERVER));
+  const servers = Object.values(config).filter((v) => v && typeof v === "object" && "mcpUrl" in v);
+  assert.deepEqual(servers, [SERVER]);
+  assert.deepEqual(Object.keys(config).filter((k) => typeof config[k] === "function"), []);
+  const manifest = JSON.parse(readFileSync(path.join(ROOT, ".claude-plugin", "plugin.json"), "utf8"));
+  assert.equal(manifest.userConfig, undefined);
+  const mcp = JSON.parse(readFileSync(path.join(ROOT, ".mcp.json"), "utf8"));
+  assert.equal(mcp.mcpServers.flowmaps.url, SERVER.mcpUrl);
+  assert.equal(JSON.parse(readFileSync(path.join(ROOT, "mcp.json"), "utf8")).mcpServers.flowmaps.url, SERVER.mcpUrl);
+  for (const dir of ["lib", "bin"]) {
+    for (const name of readdirSync(path.join(ROOT, dir))) {
+      assert.doesNotMatch(readFileSync(path.join(ROOT, dir, name), "utf8"), /CLAUDE_PLUGIN_OPTION|user_config|server-url|server_url/, name);
+    }
+  }
 });
 
 test("shipped settings: declared hosts match plugin.json, no test switches, no staging, exact login approval", () => {
