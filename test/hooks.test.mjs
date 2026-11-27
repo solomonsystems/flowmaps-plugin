@@ -90,17 +90,17 @@ test("a repo Flowmaps doesn't know isn't asked about again for a day", async (t)
   assert.equal(fake.hintCalls().length, 1);
 });
 
-test("one wall-clock budget: a slow server or a slow keychain means silence within about 400 ms", async (t) => {
-  const slowServer = await setup(t, { delayMs: 1500 });
+test("one wall-clock budget: a slow server or a slow keychain means silence within about 1.5 s", async (t) => {
+  const slowServer = await setup(t, { delayMs: 4000 });
   let started = Date.now();
   assert.equal(await runHook("read", readInput(slowServer.file("src/orders.ts")), slowServer.deps), null);
-  assert.ok(Date.now() - started < 700, `took ${Date.now() - started} ms`);
+  assert.ok(Date.now() - started < 1900, `took ${Date.now() - started} ms`);
 
   const slowKeychain = await setup(t);
-  const keychain = signedIn(slowKeychain.fake, {}, { delayMs: 2000 });
+  const keychain = signedIn(slowKeychain.fake, {}, { delayMs: 4000 });
   started = Date.now();
   assert.equal(await runHook("read", readInput(slowKeychain.file("src/orders.ts")), { ...slowKeychain.deps, keychain }), null);
-  assert.ok(Date.now() - started < 700, `took ${Date.now() - started} ms`);
+  assert.ok(Date.now() - started < 1900, `took ${Date.now() - started} ms`);
 });
 
 test("a locked keychain is remembered for the session: no more reads, no sign-in nag", async (t) => {

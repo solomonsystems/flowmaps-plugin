@@ -40,8 +40,8 @@ test("the read hook end to end: hint JSON out, Bearer token to the server only",
   assert.ok(!result.stdout.includes(SENTINEL) && !result.stderr.includes(SENTINEL));
   const mcpCalls = fake.calls.filter((c) => c.path === "/mcp");
   const methods = mcpCalls.map((c) => JSON.parse(c.body).method);
-  assert.equal(methods[0], "initialize");
-  assert.deepEqual([...methods].sort(), ["initialize", "notifications/initialized", "tools/call"]);
+  // One request: no initialize round trip before the call.
+  assert.deepEqual(methods, ["tools/call"]);
   for (const call of mcpCalls) {
     assert.equal(call.headers.authorization, `Bearer ${SENTINEL}`);
     assert.equal(call.headers.origin, undefined);

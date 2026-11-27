@@ -8,7 +8,7 @@ This plugin brings those flows into Claude Code:
 - **A `flowmaps` skill** that tells Claude when to use them: look up the flow before reading code, check what an edit affects before making it, and record what it learns that a flow doesn't say.
 - **Hints.** Before Claude reads or edits a file, the plugin asks Flowmaps which flows cite those lines and adds one short line per flow, for example `Flowmaps: SubmitOrder s11 cites these lines. Call get_step for detail.` At the end of a task where Claude read code, it reminds Claude once that it can record what it learned.
 
-Hints never block or slow down a tool: each hint has 400 ms in all, and if Flowmaps doesn't answer in time, Claude carries on without one.
+Hints never hold a tool up for long: Claude waits for one only the first time it reads a file in a session and before each edit, at most 1.5 seconds, and if Flowmaps doesn't answer in time, Claude carries on without one.
 
 ## Install
 
