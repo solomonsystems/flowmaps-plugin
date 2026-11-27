@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flowmaps",
+  "version": "0.1.0",
+  "description": "Flowmaps: your repo's flows over MCP, and a skill for using them.",
+  "author": {
+    "name": "Solomon Systems",
+    "url": "https://flowmaps.ai"
+  },
+  "homepage": "https://flowmaps.ai",
+  "repository": "https://github.com/solomonsystems/flowmaps-plugin",
+  "license": "MIT",
+  "keywords": ["flowmaps", "flows", "mcp", "code-understanding"]
+}

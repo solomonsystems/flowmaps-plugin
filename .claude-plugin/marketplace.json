@@ -1,0 +1,25 @@
+{
+  "name": "flowmaps",
+  "owner": {
+    "name": "Solomon Systems",
+    "url": "https://flowmaps.ai"
+  },
+  "description": "The Flowmaps plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "flowmaps",
+      "source": "./",
+      "description": "Flowmaps for Claude Code: your repo's flows over MCP, a skill for using them, and hints that name the flows behind the code Claude reads or edits.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Solomon Systems",
+        "url": "https://flowmaps.ai"
+      },
+      "homepage": "https://flowmaps.ai",
+      "repository": "https://github.com/solomonsystems/flowmaps-plugin",
+      "license": "MIT",
+      "category": "development",
+      "keywords": ["flowmaps", "flows", "mcp", "code-understanding"]
+    }
+  ]
+}

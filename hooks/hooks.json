@@ -1,0 +1,26 @@
+{
+  "description": "Flowmaps hints: name the flows behind the code Claude reads or edits, and one end-of-task nudge to record what it learned.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook read", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook edit", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook stop", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
