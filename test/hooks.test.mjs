@@ -222,9 +222,13 @@ async function answeredSession(t) {
   return ctx;
 }
 
-test("Stop: one nudge per session when code was read and no agent step was added", async (t) => {
+const threeFiles = (file) => ["src/orders.ts", "src/cancel.ts", "src/refund.ts"].map((name) => ["Read", { file_path: file(name) }]);
+
+test("Stop: one nudge per session when at least three code files were read and no agent step was added", async (t) => {
   const { deps, file } = await answeredSession(t);
-  const stop = { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: transcript(t, [["Read", { file_path: file("src/orders.ts") }]]) };
+  const small = { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: transcript(t, threeFiles(file).slice(0, 2)) };
+  assert.equal(await runHook("stop", small, deps), null);
+  const stop = { ...small, transcript_path: transcript(t, threeFiles(file)) };
   assert.deepEqual(await runHook("stop", stop, deps), { decision: "block", reason: STOP_NUDGE });
   assert.equal(await runHook("stop", stop, deps), null);
 });
@@ -233,7 +237,8 @@ test("Stop: a plain shell read of code counts as reading code; a shell read of d
   const { deps, repo } = await answeredSession(t);
   const shell = (command) => {
     const file = path.join(tempDir(t), "transcript.jsonl");
-    writeFileSync(file, JSON.stringify({ type: "assistant", cwd: repo.dir, message: { content: [{ type: "tool_use", name: "Bash", input: { command } }] } }));
+    const reads = ["src/cancel.ts", "src/refund.ts"].map((name) => ({ type: "tool_use", name: "Read", input: { file_path: path.join(repo.dir, name) } }));
+    writeFileSync(file, JSON.stringify({ type: "assistant", cwd: repo.dir, message: { content: [...reads, { type: "tool_use", name: "Bash", input: { command } }] } }));
     return { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: file };
   };
   assert.equal(await runHook("stop", shell("cat README.md"), deps), null);
@@ -242,10 +247,9 @@ test("Stop: a plain shell read of code counts as reading code; a shell read of d
 
 test("Stop: never while stop_hook_active, and not after add_agent_step", async (t) => {
   const { deps, file } = await answeredSession(t);
-  const read = ["Read", { file_path: file("src/orders.ts") }];
-  const active = { session_id: "session-1", stop_hook_active: true, transcript_path: transcript(t, [read]) };
+  const active = { session_id: "session-1", stop_hook_active: true, transcript_path: transcript(t, threeFiles(file)) };
   assert.equal(await runHook("stop", active, deps), null);
-  const added = { session_id: "session-1", stop_hook_active: false, transcript_path: transcript(t, [read, ["mcp__plugin_flowmaps_flowmaps__add_agent_step", {}]]) };
+  const added = { session_id: "session-1", stop_hook_active: false, transcript_path: transcript(t, [...threeFiles(file), ["mcp__plugin_flowmaps_flowmaps__add_agent_step", {}]]) };
   assert.equal(await runHook("stop", added, deps), null);
 });
 
