@@ -245,6 +245,17 @@ test("Stop: a plain shell read of code counts as reading code; a shell read of d
   assert.deepEqual(await runHook("stop", shell("sed -n 1,3p src/orders.ts"), deps), { decision: "block", reason: STOP_NUDGE });
 });
 
+test("Stop: no nudge when Flowmaps said none of the person's agents can add agent steps there", async (t) => {
+  const stopAfter = async (canWrite) => {
+    const ctx = await setup(t, { hint: () => ({ flows: [FLOW_A], canWrite }) });
+    await runHook("read", readInput(ctx.file("src/orders.ts")), ctx.deps);
+    const stop = { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: transcript(t, threeFiles(ctx.file)) };
+    return runHook("stop", stop, ctx.deps);
+  };
+  assert.equal(await stopAfter(false), null);
+  assert.deepEqual(await stopAfter(true), { decision: "block", reason: STOP_NUDGE });
+});
+
 test("Stop: never while stop_hook_active, and not after add_agent_step", async (t) => {
   const { deps, file } = await answeredSession(t);
   const active = { session_id: "session-1", stop_hook_active: true, transcript_path: transcript(t, threeFiles(file)) };

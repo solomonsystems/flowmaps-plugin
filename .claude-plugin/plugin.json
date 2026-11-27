@@ -1,6 +1,6 @@
 {
   "name": "flowmaps",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Flowmaps for Claude Code: your repo's flows over MCP, a skill for using them, and hints that name the flows behind the code Claude reads or edits.",
   "author": {
     "name": "Solomon Systems",
