@@ -1,24 +1,58 @@
 {
-  "description": "Flowmaps hints: name the flows behind the code Claude reads or edits, and one end-of-task nudge to record what it learned.",
+  "description": "Flowmaps hints: name the flows behind the code Claude reads (with Read or a plain shell read) or edits, say at a session's start what changed in the repo since the last one, and nudge once at the end to record what it learned.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Read",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook read", "timeout": 5 }
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook read",
+            "timeout": 5
+          }
         ]
       },
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook edit", "timeout": 5 }
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook edit",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook bash",
+            "timeout": 5
+          }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook stop", "timeout": 10 }
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook session",
+            "timeout": 5
+          }
         ]
       }
     ]

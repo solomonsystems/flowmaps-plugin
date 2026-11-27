@@ -6,7 +6,8 @@ This plugin brings those flows into Claude Code:
 
 - **The Flowmaps MCP server**, so Claude can find flows, read a flow or one step, see what an edit touches, and read a flow's history.
 - **A `flowmaps` skill** that tells Claude when to use them: look up the flow before reading code, check what an edit affects before making it, and record what it learns that a flow doesn't say.
-- **Hints.** Before Claude reads or edits a file, the plugin asks Flowmaps which flows cite those lines and adds one short line per flow, for example `Flowmaps: SubmitOrder s11 cites these lines. Call get_step for detail.` At the end of a task where Claude read code, it reminds Claude once that it can record what it learned.
+- **Hints.** Before Claude reads or edits a file, the plugin asks Flowmaps which flows cite those lines and adds one short line per flow, for example `Flowmaps: SubmitOrder s11 cites these lines. Call get_step for detail.` A plain read in the shell (`cat`, `head`, `tail`, `nl`, `sed -n 10,40p`) counts as a read; the plugin only splits the command into words and never runs anything. At the end of a task where Claude read code, it reminds Claude once that it can record what it learned.
+- **What changed since your last session.** When a session starts in a repo, Flowmaps adds one line on how many of its flows changed behaviour since your last session there (the last week, the first time), naming up to two, for example `Flowmaps: 3 flows in this repo changed behaviour since 2026-11-20T09:00:00Z: "POST /orders", "CancelOrder" and 1 more. Call changes with since 2026-11-20T09:00:00Z for what changed.` Nothing changed: no line.
 
 Hints never hold a tool up for long: Claude waits for one only the first time it reads a file in a session and before each edit, at most 1.5 seconds, and if Flowmaps doesn't answer in time, Claude carries on without one.
 
@@ -32,7 +33,7 @@ Until you sign in, the hints stay quiet and Claude Code shows one reminder per s
 
 ## What the plugin sends to Flowmaps
 
-For each hint: the repo's name on GitHub (`owner/name`), the file's path from the repo root, the line numbers being read or edited, the commit you have checked out, and whether it's a read or an edit. **Never the contents of your files.**
+For each hint: the repo's name on GitHub (`owner/name`), the file's path from the repo root, the line numbers being read or edited, the commit you have checked out, and whether it's a read or an edit. At a session's start: the repo's name and when your last session there started. **Never the contents of your files or your commands.**
 
 It asks only about files in a git repo whose `origin` is on github.com. It never asks about:
 
