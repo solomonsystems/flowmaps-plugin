@@ -8,7 +8,7 @@ This plugin brings those flows into Claude Code:
 - **A `flowmaps` skill** that tells Claude when to use them: look up the flow before reading code, check what an edit affects before making it, and record what it learns that a flow doesn't say.
 - **Hints.** Before Claude reads or edits a file, the plugin asks Flowmaps which flows cite those lines and adds one short line per flow, for example `Flowmaps: SubmitOrder s11 cites these lines. Call get_step for detail.` At the end of a task where Claude read code, it reminds Claude once that it can record what it learned.
 
-Hints never block or slow down a tool: if Flowmaps doesn't answer within 300 ms, Claude carries on without one.
+Hints never block or slow down a tool: each hint has 400 ms in all, and if Flowmaps doesn't answer in time, Claude carries on without one.
 
 ## Install
 
@@ -34,26 +34,32 @@ Until you sign in, the hints stay quiet and Claude Code shows one reminder per s
 
 For each hint: the repo's name on GitHub (`owner/name`), the file's path from the repo root, the line numbers being read or edited, the commit you have checked out, and whether it's a read or an edit. **Never the contents of your files.**
 
-Hints only happen in a git repo whose `origin` is on github.com. In any other folder the plugin sends nothing. It sends no analytics or telemetry of any kind.
+It asks only about files in a git repo whose `origin` is on github.com. It never asks about:
 
-## What it stores
+- a repo whose root is your home folder (or the folder above it);
+- files whose path looks sensitive, such as `.env` files, `.aws`, `.ssh`, `.gnupg`, `.npmrc`, `.pypirc`, `.netrc`, `id_rsa`, `*.pem`, `*.key`, `credentials*` or `secrets*`;
+- for a day, a repo Flowmaps says it doesn't know.
 
-- **Your sign-in**, in your OS keychain (the macOS Keychain, or the Secret Service on Linux, under the name `flowmaps-plugin`): an access token, a refresh token, when the access token expires, and which Flowmaps server it's for. Never in a file or an environment variable, and never printed.
-- **Which flows it already mentioned** in each Claude Code session, so it names each one once: a small file per session in the plugin's data folder (`~/.claude/plugins/data/…`), removed after a week. It holds flow ids and file paths, no code and no tokens.
+It sends no analytics or telemetry of any kind.
+
+## What it stores, and who can read it
+
+- **Your sign-in**, in your OS keychain (the macOS Keychain, or the Secret Service on Linux) under the name `flowmaps-plugin`: an access token, a refresh token, when the access token expires, and which server it's for. The plugin never writes it to a file or an environment variable, and never prints it.
+- Like any command-line tool's keychain item, **any program running as you can read it**, Claude's own shell included (for example with the `security` command on macOS). What it can do is limited: it can only read the Flowmaps workspaces you chose when you signed in, and it can't write or change anything. Sign out or disconnect (below) to end it.
+- **Which flows it already mentioned** in each Claude Code session, so it names each one once, and the repos Flowmaps said it doesn't know: small files in the plugin's data folder (`~/.claude/plugins/data/...`). Session files are removed after a week. They hold flow ids, repo names and file paths, never code or tokens.
+
+When the access token expires, the plugin refreshes it in the background and skips that one hint, so a hint never waits on a sign-in.
 
 ## Sign out
 
-- `flowmaps logout` deletes the sign-in from your keychain.
+- Ask Claude to run `flowmaps logout`. It deletes the sign-in from your keychain.
 - To revoke the plugin's access everywhere, open the Flowmaps MCP page and **Disconnect** the Flowmaps plugin. Its tokens stop working at once.
 
-`flowmaps status` tells you whether you're signed in. Ask Claude to run either command, or run `node <plugin folder>/bin/flowmaps.mjs logout` in a terminal.
+`flowmaps status` tells you whether you're signed in.
 
-## Staging (Flowmaps staff)
+## Self-hosted or test servers
 
-1. Run `/plugin`, open the flowmaps plugin's settings, and set **Flowmaps server** to `https://staging.mcp.flowmaps.ai/mcp`. This points both the MCP server and the hints at staging.
-2. Sign in to staging: `/flowmaps:login staging` or `flowmaps login staging`.
-
-`FLOWMAPS_SERVER=staging` in the environment does the same for the hints and the `flowmaps` command.
+The plugin's **Server address** setting (in `/plugin`, under the flowmaps plugin's settings) is for self-hosted or test servers only. It points both the MCP server and the hints at that address. Then sign in with `flowmaps login --server-url <the same address>`. Leave it as is to use Flowmaps.
 
 ## How it's built
 

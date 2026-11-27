@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { serverFor } from "../lib/config.mjs";
+import { KeychainUnavailable } from "../lib/keychain.mjs";
 
 export const SENTINEL = `sentinel-token-${randomBytes(8).toString("hex")}`;
 
@@ -81,6 +83,7 @@ export async function fakeServer(t, options = {}) {
         token_endpoint: `${base}/token`,
         code_challenge_methods_supported: ["S256"],
         scopes_supported: ["flows:read", "offline_access"],
+        ...(options.issSupported ? { authorization_response_iss_parameter_supported: true } : {}),
       });
     }
     if (url.pathname === "/token") return token(res, new URLSearchParams(body));
@@ -134,31 +137,53 @@ export async function fakeServer(t, options = {}) {
   return { base, mcpUrl: `${base}/mcp`, calls, tokens, authorize, hintCalls: () => calls.filter((c) => c.path === "/mcp" && c.body.includes('"tools/call"')) };
 }
 
-// An in-memory keychain for in-process tests.
-export function memoryKeychain(initial = {}) {
+// An in-memory keychain for in-process tests. options.delayMs slows reads; options.unavailable makes them fail.
+export function memoryKeychain(initial = {}, options = {}) {
   const items = new Map(Object.entries(initial));
+  const counts = { get: 0, set: 0, remove: 0 };
   return {
     items,
+    counts,
     async get(account) {
+      counts.get += 1;
+      if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
+      if (options.unavailable) throw new KeychainUnavailable("locked");
       return items.get(account) ?? null;
     },
     async set(account, record) {
+      counts.set += 1;
       items.set(account, record);
     },
     async remove(account) {
+      counts.remove += 1;
       return items.delete(account);
     },
   };
 }
 
-export function signedIn(server, overrides = {}) {
-  return memoryKeychain({
-    [server.mcpUrl]: { server: server.mcpUrl, tokenEndpoint: `${server.base}/token`, access: SENTINEL, refresh: "refresh-1", expiry: Date.now() + 3_600_000, ...overrides },
-  });
+export function recordFor(fake, overrides = {}) {
+  return { server: fake.mcpUrl, tokenEndpoint: `${fake.base}/token`, access: SENTINEL, refresh: "refresh-1", expiry: Date.now() + 3_600_000, ...overrides };
 }
 
-export function hookEnv(t, server) {
-  return { NODE_TEST_CONTEXT: "child", FLOWMAPS_TEST_MCP_URL: server.mcpUrl, CLAUDE_PLUGIN_DATA: tempDir(t, "fm-data-") };
+export function signedIn(fake, overrides = {}, options = {}) {
+  return memoryKeychain({ [fake.mcpUrl]: recordFor(fake, overrides) }, options);
+}
+
+// Loopback http is allowed only because these fakes run on 127.0.0.1.
+export const TEST_POLICY = Object.freeze({ hosts: ["127.0.0.1"], allowLoopbackHttp: true });
+
+// Everything a hook needs, pointed at the fake server; the refresher is a spy, never a real process.
+export function hookDeps(t, fake, extra = {}) {
+  const refreshes = [];
+  return {
+    env: { CLAUDE_PLUGIN_DATA: tempDir(t, "fm-data-") },
+    server: serverFor(fake.mcpUrl),
+    keychain: signedIn(fake),
+    spawnRefresher: (o) => refreshes.push(o),
+    refreshes,
+    home: "/nonexistent-home-for-tests",
+    ...extra,
+  };
 }
 
 export function readInput(file, extra = {}) {

@@ -20,20 +20,15 @@
   "network": {
     "hosts": [
       "mcp.flowmaps.ai",
-      "staging.mcp.flowmaps.ai",
       "api.descope.com"
     ]
   },
   "userConfig": {
     "server_url": {
       "type": "string",
-      "title": "Flowmaps server",
-      "description": "Leave as is. Flowmaps staff testing staging pick the staging address.",
-      "default": "https://mcp.flowmaps.ai/mcp",
-      "options": [
-        "https://mcp.flowmaps.ai/mcp",
-        "https://staging.mcp.flowmaps.ai/mcp"
-      ]
+      "title": "Server address",
+      "description": "For self-hosted or test servers only. Leave as is to use Flowmaps.",
+      "default": "https://mcp.flowmaps.ai/mcp"
     }
   }
 }

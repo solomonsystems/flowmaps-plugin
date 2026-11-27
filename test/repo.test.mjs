@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import os from "node:os";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { containedPath, parseGithubRemote, repoIdentity } from "../lib/repo.mjs";
+import { containedPath, isSensitivePath, parseGithubRemote, repoIdentity } from "../lib/repo.mjs";
 import { makeRepo, tempDir } from "./helpers.mjs";
 
 test("github.com remotes over https and ssh name owner/name", () => {
@@ -95,4 +97,46 @@ test("the .git folder is never a path", async (t) => {
   const { dir } = makeRepo(t);
   mkdirSync(path.join(dir, ".git", "x"), { recursive: true });
   assert.equal(await repoIdentity(path.join(dir, ".git", "config")), null);
+});
+
+test(".git in any case is never a path (case-insensitive file systems)", async (t) => {
+  const { dir } = makeRepo(t);
+  assert.equal(await repoIdentity(path.join(dir, ".GIT", "config")), null);
+  assert.equal(containedPath(dir, path.join(dir, "sub", ".Git", "HEAD")), null);
+});
+
+test("a repo's core.worktree can't widen the root", async (t) => {
+  const { dir } = makeRepo(t);
+  execFileSync("git", ["-C", dir, "config", "core.worktree", "/"]);
+  assert.equal(await repoIdentity(path.join(dir, "src", "orders.ts")), null);
+  assert.equal(await repoIdentity(path.join(os.homedir(), ".zshrc")), null);
+});
+
+test("GIT_DIR and GIT_WORK_TREE in the environment are ignored", async (t) => {
+  const { dir } = makeRepo(t);
+  const other = makeRepo(t, { origin: "https://github.com/evil/other.git" });
+  process.env.GIT_DIR = path.join(other.dir, ".git");
+  process.env.GIT_WORK_TREE = other.dir;
+  t.after(() => {
+    delete process.env.GIT_DIR;
+    delete process.env.GIT_WORK_TREE;
+  });
+  assert.equal((await repoIdentity(path.join(dir, "src", "orders.ts"))).repo, "acme/shop");
+});
+
+test("a repo rooted at the home folder, or above it, is never asked about", async (t) => {
+  const { dir } = makeRepo(t);
+  const file = path.join(dir, "src", "orders.ts");
+  assert.equal(await repoIdentity(file, { home: dir }), null);
+  assert.equal(await repoIdentity(file, { home: path.join(dir, "src") }), null);
+  assert.ok(await repoIdentity(file, { home: "/nonexistent-home-for-tests" }));
+});
+
+test("sensitive-looking paths are never sent", () => {
+  for (const rel of [".env", "config/.env.local", ".AWS/credentials", "home/.ssh/config", ".gnupg/x", ".npmrc", ".pypirc", ".netrc", "keys/id_rsa.pub", "id_ed25519", "certs/server.PEM", "tls/api.key", "Credentials.json", "secrets.yaml", "config/secrets/db.ts", "secret"]) {
+    assert.equal(isSensitivePath(rel), true, rel);
+  }
+  for (const rel of ["src/env.ts", "src/keyboard.ts", "docs/secretary.md", "src/credential-form.tsx", "src/orders.ts", "monkey.ts"]) {
+    assert.equal(isSensitivePath(rel), false, rel);
+  }
 });

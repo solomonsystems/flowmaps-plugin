@@ -18,6 +18,7 @@ Problems in the Flowmaps service itself (the web app, the MCP server) are in sco
 ## How the plugin is built to stay safe
 
 - No dependencies: only Node's built-in modules, and nothing is downloaded while it runs.
-- No secrets in the repository. Sign-in is a public OAuth client with PKCE, and your token is kept only in your OS keychain.
-- The hooks send a repo's name, a file's path, line numbers and a commit, never file contents.
-- Text from Flowmaps is stripped of control characters and capped in length before it reaches Claude.
+- No secrets in the repository. Sign-in is a public OAuth client with PKCE, and your token is kept only in your OS keychain. Like any command-line tool's keychain item, any program running as you can read it; the token can only read Flowmaps.
+- Sign-in addresses are accepted only on the hosts the plugin declares, over https.
+- The hooks send a repo's name, a file's path, line numbers and a commit, never file contents, and never ask about sensitive-looking paths.
+- Only Flowmaps' own hint lines reach Claude, stripped of non-printing characters, checked against a plain shape and capped in length; the plugin adds no text of its own from your repo.
