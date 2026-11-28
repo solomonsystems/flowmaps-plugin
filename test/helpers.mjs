@@ -190,6 +190,7 @@ export function hookDeps(t, fake, extra = {}) {
   };
 }
 
-export function readInput(file, extra = {}) {
-  return { session_id: "session-1", hook_event_name: "PreToolUse", tool_name: "Read", tool_input: { file_path: file, ...extra } };
+export function readInput(file, extra = {}, transcriptPath = undefined) {
+  const input = { session_id: "session-1", hook_event_name: "PreToolUse", tool_name: "Read", tool_input: { file_path: file, ...extra } };
+  return transcriptPath ? { ...input, transcript_path: transcriptPath } : input;
 }

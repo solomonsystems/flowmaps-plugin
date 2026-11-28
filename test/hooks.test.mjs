@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { SIGN_IN_MESSAGE, STOP_NUDGE } from "../lib/config.mjs";
+import { NUDGE, SIGN_IN_MESSAGE } from "../lib/config.mjs";
 import { runHook } from "../lib/hooks.mjs";
 import { sessionStore } from "../lib/state.mjs";
 import { fakeServer, hookDeps, makeRepo, memoryKeychain, readInput, SENTINEL, signedIn, tempDir } from "./helpers.mjs";
@@ -12,7 +12,7 @@ const FLOW_B = { flowId: "flow-b", name: '"CancelOrder"', steps: ["s1"], line: '
 
 async function setup(t, options = {}, extra = {}) {
   const fake = await fakeServer(t, { hint: () => ({ flows: [FLOW_A], stale: false, mappedCommit: "abc1234" }), ...options });
-  const repo = makeRepo(t, { files: { "src/orders.ts": "a\nb\nc\nd\n", "src/cancel.ts": "x\ny\n", "README.md": "hi\n" } });
+  const repo = makeRepo(t, { files: { "src/orders.ts": "a\nb\nc\nd\n", "src/cancel.ts": "x\ny\n", "src/refund.ts": "r\n", "src/ship.ts": "s\n", "README.md": "hi\n" } });
   const deps = hookDeps(t, fake, extra);
   return { fake, repo, deps, file: (name) => path.join(repo.dir, name) };
 }
@@ -216,60 +216,45 @@ function transcript(t, uses) {
   return file;
 }
 
-async function answeredSession(t) {
-  const ctx = await setup(t);
+async function answeredSession(t, hint = () => ({ flows: [FLOW_A] })) {
+  const ctx = await setup(t, { hint });
   await runHook("read", readInput(ctx.file("src/orders.ts")), ctx.deps);
   return ctx;
 }
 
-const threeFiles = (file) => ["src/orders.ts", "src/cancel.ts", "src/refund.ts"].map((name) => ["Read", { file_path: file(name) }]);
+const twoFiles = (file) => ["src/orders.ts", "src/cancel.ts"].map((name) => ["Read", { file_path: file(name) }]);
+const readWith = (file, name, transcriptPath) => readInput(file(name), {}, transcriptPath);
+const contextOf = (output) => output?.hookSpecificOutput?.additionalContext ?? "";
 
-test("Stop: one nudge per session when at least three code files were read and no agent step was added", async (t) => {
-  const { deps, file } = await answeredSession(t);
-  const small = { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: transcript(t, threeFiles(file).slice(0, 2)) };
-  assert.equal(await runHook("stop", small, deps), null);
-  const stop = { ...small, transcript_path: transcript(t, threeFiles(file)) };
-  assert.deepEqual(await runHook("stop", stop, deps), { decision: "block", reason: STOP_NUDGE });
-  assert.equal(await runHook("stop", stop, deps), null);
+test("nudge: once per session, with the hint of the hook that reaches three code files, and never a blocked stop", async (t) => {
+  const { deps, file } = await answeredSession(t, (args) => ({ flows: args.path === "src/refund.ts" ? [FLOW_B] : [FLOW_A] }));
+  const one = transcript(t, twoFiles(file).slice(0, 1));
+  assert.ok(!contextOf(await runHook("read", readWith(file, "src/cancel.ts", one), deps)).includes(NUDGE));
+  const output = await runHook("read", readWith(file, "src/refund.ts", transcript(t, twoFiles(file))), deps);
+  assert.deepEqual(output, { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${FLOW_B.line}\n${NUDGE}` } });
+  assertNeverBlocks(output);
+  const later = transcript(t, [...twoFiles(file), ["Read", { file_path: file("src/refund.ts") }]]);
+  assert.ok(!contextOf(await runHook("read", readWith(file, "src/ship.ts", later), deps)).includes(NUDGE));
+  assert.equal(await runHook("stop", { session_id: "session-1", stop_hook_active: false, transcript_path: later }, deps), null);
 });
 
-test("Stop: a plain shell read of code counts as reading code; a shell read of docs doesn't", async (t) => {
-  const { deps, repo } = await answeredSession(t);
-  const shell = (command) => {
-    const file = path.join(tempDir(t), "transcript.jsonl");
-    const reads = ["src/cancel.ts", "src/refund.ts"].map((name) => ({ type: "tool_use", name: "Read", input: { file_path: path.join(repo.dir, name) } }));
-    writeFileSync(file, JSON.stringify({ type: "assistant", cwd: repo.dir, message: { content: [...reads, { type: "tool_use", name: "Bash", input: { command } }] } }));
-    return { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: file };
+test("nudge: alone when the hook has no hint; a plain shell read of code counts, a shell read of docs doesn't", async (t) => {
+  const { deps, repo, file } = await answeredSession(t, () => ({ flows: [] }));
+  const input = (command) => bashInput(command, repo.dir, { transcript_path: transcript(t, twoFiles(file)) });
+  assert.equal(await runHook("bash", input("cat README.md"), deps), null);
+  assert.equal(contextOf(await runHook("bash", input("sed -n 1,3p src/refund.ts"), deps)), NUDGE);
+});
+
+test("nudge: not where Flowmaps said none of the person's agents can write, nor after add_agent_step, nor before Flowmaps answered", async (t) => {
+  const nudged = async (canWrite, extraUses = []) => {
+    const { deps, file } = await answeredSession(t, () => ({ flows: [], canWrite }));
+    return contextOf(await runHook("read", readWith(file, "src/refund.ts", transcript(t, [...twoFiles(file), ...extraUses])), deps)).includes(NUDGE);
   };
-  assert.equal(await runHook("stop", shell("cat README.md"), deps), null);
-  assert.deepEqual(await runHook("stop", shell("sed -n 1,3p src/orders.ts"), deps), { decision: "block", reason: STOP_NUDGE });
-});
-
-test("Stop: no nudge when Flowmaps said none of the person's agents can add agent steps there", async (t) => {
-  const stopAfter = async (canWrite) => {
-    const ctx = await setup(t, { hint: () => ({ flows: [FLOW_A], canWrite }) });
-    await runHook("read", readInput(ctx.file("src/orders.ts")), ctx.deps);
-    const stop = { session_id: "session-1", hook_event_name: "Stop", stop_hook_active: false, transcript_path: transcript(t, threeFiles(ctx.file)) };
-    return runHook("stop", stop, ctx.deps);
-  };
-  assert.equal(await stopAfter(false), null);
-  assert.deepEqual(await stopAfter(true), { decision: "block", reason: STOP_NUDGE });
-});
-
-test("Stop: never while stop_hook_active, and not after add_agent_step", async (t) => {
-  const { deps, file } = await answeredSession(t);
-  const active = { session_id: "session-1", stop_hook_active: true, transcript_path: transcript(t, threeFiles(file)) };
-  assert.equal(await runHook("stop", active, deps), null);
-  const added = { session_id: "session-1", stop_hook_active: false, transcript_path: transcript(t, [...threeFiles(file), ["mcp__plugin_flowmaps_flowmaps__add_agent_step", {}]]) };
-  assert.equal(await runHook("stop", added, deps), null);
-});
-
-test("Stop: nothing when the session touched no code, or Flowmaps never answered", async (t) => {
-  const { deps, file } = await answeredSession(t);
-  const docsOnly = { session_id: "session-1", stop_hook_active: false, transcript_path: transcript(t, [["Read", { file_path: file("README.md") }]]) };
-  assert.equal(await runHook("stop", docsOnly, deps), null);
-  const fresh = { session_id: "never-hinted", stop_hook_active: false, transcript_path: transcript(t, [["Read", { file_path: file("src/orders.ts") }]]) };
-  assert.equal(await runHook("stop", fresh, deps), null);
+  assert.equal(await nudged(false), false);
+  assert.equal(await nudged(true), true);
+  assert.equal(await nudged(true, [["mcp__plugin_flowmaps_flowmaps__add_agent_step", {}]]), false);
+  const { deps, file } = await setup(t, { hint: () => ({ known: false }) });
+  assert.equal(await runHook("read", readWith(file, "src/refund.ts", transcript(t, twoFiles(file))), deps), null);
 });
 
 test("hooks survive garbage input and unknown events", async (t) => {
@@ -277,7 +262,6 @@ test("hooks survive garbage input and unknown events", async (t) => {
   for (const input of [null, {}, { tool_input: { file_path: 42 } }, { session_id: "s", tool_input: { file_path: "relative.ts" } }]) {
     assert.equal(await runHook("read", input, deps), null);
     assert.equal(await runHook("edit", input, deps), null);
-    assert.equal(await runHook("stop", input, deps), null);
   }
   assert.equal(await runHook("nope", {}, deps), null);
 });
@@ -287,7 +271,7 @@ test("the token never appears in any hook's output", async (t) => {
   const outputs = [
     await runHook("read", readInput(file("src/orders.ts")), deps),
     await runHook("edit", { session_id: "session-1", tool_name: "Write", tool_input: { file_path: file("src/cancel.ts"), content: "q" } }, deps),
-    await runHook("stop", { session_id: "session-1", stop_hook_active: false, transcript_path: transcript(t, [["Read", { file_path: file("src/orders.ts") }]]) }, deps),
+    await runHook("read", readInput(file("src/refund.ts"), {}, transcript(t, twoFiles(file))), deps),
   ];
   for (const output of outputs) assert.ok(!JSON.stringify(output).includes(SENTINEL));
 });
