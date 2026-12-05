@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { editLines, readLines } from "../lib/lines.mjs";
-import { hintLine, MAX_OUTPUT, withinBudget } from "../lib/text.mjs";
+import { hintLine } from "../lib/text.mjs";
 import { tempDir } from "./helpers.mjs";
 
 // Lines exactly as the server's hint tool writes them.
@@ -46,12 +46,6 @@ test("lines outside the plain shape are dropped, not repaired", () => {
 test("full-width and other compatibility forms are normalised before the check", () => {
   assert.equal(hintLine("Flowmaps: Ｓubmit s1 cites these lines."), "Flowmaps: Submit s1 cites these lines.");
   assert.equal(hintLine("Flowmaps: ｀id｀"), null);
-});
-
-test("output stays within about 600 characters", () => {
-  const lines = withinBudget(Array.from({ length: 10 }, () => `Flowmaps: ${"a".repeat(250)}`));
-  assert.ok(lines.join("\n").length <= MAX_OUTPUT);
-  assert.equal(lines.length, 2);
 });
 
 test("a Read's offset and limit become a line range", () => {

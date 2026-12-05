@@ -1,5 +1,5 @@
 {
-  "description": "Flowmaps hints: name the flows behind the code Claude reads (with Read or a plain shell read) or edits, say at a session's start what changed in the repo since the last one, and remind Claude once, after it has worked with a few code files, to record what it learns as an agent step.",
+  "description": "Flowmaps hints: name the flows (and agent steps others checked) behind the code Claude reads or edits, say at a session's start what changed in the repo since the last one, point a planning agent at the flows first, and after a push or a new PR ask Claude to record what it learned as agent steps.",
   "hooks": {
     "PreToolUse": [
       {
@@ -40,6 +40,41 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook session",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook push",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook prompt",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "Plan|Explore",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/flowmaps.mjs\" hook subagent",
             "timeout": 5
           }
         ]

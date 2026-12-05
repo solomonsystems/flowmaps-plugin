@@ -15,7 +15,7 @@ export function tempDir(t, prefix = "fm-plugin-") {
   return dir;
 }
 
-function git(dir, ...args) {
+export function git(dir, ...args) {
   return execFileSync("git", ["-C", dir, "-c", "user.email=test@example.com", "-c", "user.name=Test", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 }
 
@@ -57,7 +57,8 @@ function sse(res, body) {
 
 const sha = (v) => createHash("sha256").update(v).digest("base64url");
 
-// options.hint(args) returns the hint tool's answer object; options.delayMs, options.status, options.sse shape the reply.
+// options.hint(args) returns the hint tool's answer object; options.refuse(args) makes it a tool error; options.delayMs,
+// options.status, options.sse shape the reply.
 export async function fakeServer(t, options = {}) {
   const calls = [];
   const tokens = { access: SENTINEL, refresh: "refresh-1", issued: new Map() };
@@ -121,7 +122,10 @@ export async function fakeServer(t, options = {}) {
 
   function result(message) {
     if (message.method === "initialize") return { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "fake", version: "0" } };
-    const answer = options.hint ? options.hint(message.params.arguments) : { flows: [], stale: false };
+    const args = message.params.arguments;
+    // A tool error, as an older server answers an event it doesn't know.
+    if (options.refuse?.(args)) return { isError: true, content: [{ type: "text", text: "Invalid arguments" }] };
+    const answer = options.hint ? options.hint(args) : { flows: [], stale: false };
     return { content: [{ type: "text", text: JSON.stringify(answer) }] };
   }
 
