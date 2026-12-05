@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shellReads } from "../lib/shell.mjs";
+import { pushCommand, shellReads } from "../lib/shell.mjs";
 
 const CWD = "/work/repo";
 const reads = (command) => shellReads(command, CWD, { homeDir: "/home/me" });
@@ -48,4 +48,60 @@ test("hostile shapes name nothing rather than a guessed file", () => {
 
 test("at most three files", () => {
   assert.equal(reads("cat a b c d e").length, 3);
+});
+
+const pushes = (command) => pushCommand(command, CWD, { homeDir: "/home/me" });
+
+// Exactly how Claude Code writes a PR: the body in a quoted heredoc inside a substitution.
+const HEREDOC_PR = `gh pr create --title "Orders: refuse a zero quantity" --body "$(cat <<'EOF'
+## Summary
+- git push happens elsewhere; \`echo\` and "quotes" inside
+
+## Test plan
+- [ ] run it
+EOF
+)"`;
+
+test("a push or PR create is read from the leading words, heredoc PR bodies, git -C, cd and chains included", () => {
+  assert.deepEqual(pushes(HEREDOC_PR), { kind: "pr", dir: CWD });
+  assert.deepEqual(pushes(`git push -u origin HEAD && ${HEREDOC_PR}`), { kind: "push", dir: CWD });
+  assert.deepEqual(pushes("git add -A && git push"), { kind: "push", dir: CWD });
+  assert.deepEqual(pushes("GIT_TRACE=1 git --no-pager push origin feature 2>&1 | tail -5"), { kind: "push", dir: CWD });
+  assert.deepEqual(pushes("git -C apps/web push"), { kind: "push", dir: "/work/repo/apps/web" });
+  assert.deepEqual(pushes("cd ../other && gh pr create --fill"), { kind: "pr", dir: "/work/other" });
+  // The usual chain: a heredoc commit message (with a ")" and "git push" in it), then the push.
+  const commit = `git -c user.name=A commit -qm "$(cat <<'EOF'\nfix: (orders) git push "now"\nEOF\n)" && git push -u origin HEAD 2>&1 | tail -1`;
+  assert.deepEqual(pushes(commit), { kind: "push", dir: CWD });
+  assert.deepEqual(pushes("cd '/work/wt' && for i in 1 2; do git push && break; done"), { kind: "push", dir: "/work/wt" });
+});
+
+test("look-alikes are no push: other commands, quoted text, substitutions and heredoc bodies", () => {
+  const lookalikes = [
+    "echo git push",
+    "git push-something",
+    "gitpush origin",
+    "git stash push",
+    "git log --grep push",
+    "gh pr view",
+    "gh pr createx",
+    "npx gh pr create",
+    "# git push",
+    'echo "x && git push"',
+    "echo 'a; git push'",
+    'bash -c "git push"',
+    "echo $(git push)",
+    "echo `git push`",
+    "cat <<'EOF'\ngit push\ngh pr create\nEOF",
+    "python3 - <<EOF\nimport os\nEOF\necho done # git push",
+    "(git push)",
+    "git --git-dir=/elsewhere/.git push",
+    "git -c core.sshCommand=x",
+    "cd $(mktemp -d) && git push",
+    'cd "$W" && git push',
+  ];
+  for (const command of lookalikes) assert.equal(pushes(command), null, command);
+  assert.equal(pushCommand("git push", "relative"), null);
+  // A command that doesn't lex is read only up to its first quote.
+  assert.deepEqual(pushes('git push && echo "unclosed'), { kind: "push", dir: CWD });
+  assert.equal(pushes('echo "unclosed && git push'), null);
 });

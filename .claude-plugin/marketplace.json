@@ -10,7 +10,7 @@
       "name": "flowmaps",
       "source": "./",
       "description": "Flowmaps for Claude Code: your repo's flows over MCP, a skill for using them, and hints that name the flows behind the code Claude reads or edits.",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "author": {
         "name": "Solomon Systems",
         "url": "https://flowmaps.ai"
