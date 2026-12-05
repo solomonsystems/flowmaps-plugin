@@ -79,6 +79,12 @@ test("sensitive paths and a repo at the home folder are never asked about", asyn
   assert.equal(await runHook("read", readInput(file("config/.env.production")), deps), null);
   assert.equal(await runHook("edit", { session_id: "s", tool_name: "Write", tool_input: { file_path: file("deploy/server.key"), content: "k" } }, deps), null);
   assert.equal(await runHook("read", readInput(file("src/orders.ts")), { ...deps, home: repo.dir }), null);
+  // Names on the server's deny list that the plugin's own segment rules don't catch.
+  for (const name of ["config/secrets.yml", "android/gradle.properties", "infra/prod.tfvars", "auth.json"]) {
+    mkdirSync(path.dirname(file(name)), { recursive: true });
+    writeFileSync(file(name), "x\n");
+    assert.equal(await runHook("read", readInput(file(name)), deps), null, name);
+  }
   assert.equal(fake.hintCalls().length, 0);
 });
 

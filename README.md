@@ -43,7 +43,7 @@ For each hint: the repo's name on GitHub (`owner/name`), the file's path from th
 It asks only about files in a git repo whose `origin` is on github.com. It never asks about:
 
 - a repo whose root is your home folder (or the folder above it);
-- files whose path looks sensitive, such as `.env` files, `.aws`, `.ssh`, `.gnupg`, `.npmrc`, `.pypirc`, `.netrc`, `id_rsa`, `*.pem`, `*.key`, `credentials*` or `secrets*`;
+- files whose path looks sensitive, such as `.env` files, `.aws`, `.ssh`, `.gnupg`, `.npmrc`, `.pypirc`, `.netrc`, `id_rsa`, `*.pem`, `*.key`, `credentials*` or `secrets*`, and every name on the list of secret files Flowmaps itself never reads (for example `*.tfvars`, `gradle.properties`, `auth.json`, kubeconfigs and service-account keys);
 - for a day, a repo Flowmaps says it doesn't know.
 
 It sends no analytics or telemetry of any kind.
@@ -52,7 +52,7 @@ It sends no analytics or telemetry of any kind.
 
 - **Your sign-in**, in your OS keychain (the macOS Keychain, or the Secret Service on Linux) under the name `flowmaps-plugin`: an access token, a refresh token, when the access token expires, and which server it's for. The plugin never writes it to a file or an environment variable, and never prints it.
 - Like any command-line tool's keychain item, **any program running as you can read it**, Claude's own shell included (for example with the `security` command on macOS). What it can do is limited: it can only read the Flowmaps workspaces you chose when you signed in, and it can't write or change anything. Sign out or disconnect (below) to end it.
-- **Which flows and agent steps it already mentioned** to each agent of a Claude Code session, so it names each one once, how often it asked after a push, whether the session has been in plan mode, the commit a repo's flows were mapped at, where the remote-tracking branches were before the latest `git push` (as short hashes), and the repos Flowmaps said it doesn't know: small files in the plugin's data folder (`~/.claude/plugins/data/...`), each written under a lock file so parallel subagents don't lose each other's entries. Session files are removed after a week. They hold flow and agent-step ids, commits, repo names and file paths, never code or tokens.
+- **Which flows and agent steps it already mentioned** to each agent of a Claude Code session, so it names each one once, how often it asked after a push, whether the session has been in plan mode, the commit a repo's flows were mapped at, where the remote-tracking branches were before the latest `git push` (as short hashes), and the repos Flowmaps said it doesn't know: small files in the plugin's data folder (`~/.claude/plugins/data/...`), each written under a lock file so parallel subagents don't lose each other's entries (when the lock is busy, a hint still shows and may show again; only the ask after a push is skipped). Session files are removed after a week. They hold flow and agent-step ids, commits, repo names and file paths, never code or tokens.
 
 When the access token expires, the plugin refreshes it in the background and skips that one hint, so a hint never waits on a sign-in.
 
