@@ -173,4 +173,5 @@ test("the posing check stays fast on a long run of words after the name", async 
   const started = performance.now();
   for (let i = 0; i < 20; i++) posesAsPlugin(text);
   assert.ok(performance.now() - started < 50 * 20, "posesAsPlugin is slow on a long label");
+  assert.equal(posesAsPlugin(`flowmaps ${"a ".repeat(600)}`), true, "over the cap is refused");
 });
