@@ -21,24 +21,48 @@ const planMode = (input, cwd) => ({ ...input, cwd, permission_mode: "plan" });
 const subagentStart = (cwd, agentType, agentId) => ({ session_id: "session-1", hook_event_name: "SubagentStart", cwd, agent_id: agentId, agent_type: agentType });
 const prompt = (cwd, text) => ({ session_id: "session-1", hook_event_name: "UserPromptSubmit", cwd, permission_mode: "plan", prompt: text });
 
-test("plan mode: the planning line after the hint, once per agent", async (t) => {
+test("plan mode: the planning line first, then the hint, once per agent", async (t) => {
   const { repo, deps, file } = await setup(t);
   const first = await runHook("read", planMode(readInput(file("src/orders.ts")), repo.dir), deps);
-  assert.deepEqual(contextOf(first).split("\n"), [LINE, PLANNING_LINE]);
+  assert.deepEqual(contextOf(first).split("\n"), [PLANNING_LINE, LINE]);
   assert.equal(await runHook("read", planMode(readInput(file("src/cancel.ts")), repo.dir), deps), null);
   assert.equal(await runHook("prompt", prompt(repo.dir, "plan it"), deps), null);
 });
 
-test("a Plan or Explore subagent gets the line as its starting context, once; other agents don't", async (t) => {
+test("a Plan subagent gets the line as its starting context, once; an Explore one only in a session seen in plan mode", async (t) => {
   const { repo, deps, file } = await setup(t);
   await runHook("read", readInput(file("src/orders.ts")), deps);
   const plan = await runHook("subagent", subagentStart(repo.dir, "Plan", "a1"), deps);
   assert.deepEqual(plan, { hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: PLANNING_LINE } });
   assert.equal(await runHook("subagent", subagentStart(repo.dir, "Plan", "a1"), deps), null);
-  assert.equal(contextOf(await runHook("subagent", subagentStart(repo.dir, "Explore", "a2"), deps)), PLANNING_LINE);
+  // Explore is also the everyday search agent: nothing until some hook of the session shows plan mode.
+  assert.equal(await runHook("subagent", subagentStart(repo.dir, "Explore", "a2"), deps), null);
   assert.equal(await runHook("subagent", subagentStart(repo.dir, "general-purpose", "a3"), deps), null);
-  // The main agent hasn't planned yet: its first plan-mode prompt still gets the line.
+  // The main agent hasn't planned yet: its first plan-mode prompt still gets the line, and marks the session.
   assert.equal(contextOf(await runHook("prompt", prompt(repo.dir, "x"), deps)), PLANNING_LINE);
+  assert.equal(contextOf(await runHook("subagent", subagentStart(repo.dir, "Explore", "a4"), deps)), PLANNING_LINE);
+});
+
+test("plan mode seen on a tool hook counts too, for every later Explore subagent of the tree", async (t) => {
+  const { repo, deps, file } = await setup(t);
+  await runHook("read", planMode(readInput(file("src/orders.ts")), repo.dir), deps);
+  assert.equal(contextOf(await runHook("subagent", subagentStart(repo.dir, "Explore", "e1"), deps)), PLANNING_LINE);
+  assert.equal(contextOf(await runHook("subagent", subagentStart(repo.dir, "Explore", "e2"), deps)), PLANNING_LINE);
+  const other = await setup(t);
+  await runHook("read", readInput(other.file("src/orders.ts")), other.deps);
+  assert.equal(await runHook("subagent", subagentStart(other.repo.dir, "Explore", "e1"), other.deps), null);
+});
+
+test("with the planning line, the whole output stays within 1,000 characters: the line first, hint lines in what's left", async (t) => {
+  const flows = [1, 2, 3].map((i) => ({ flowId: `f${i}`, line: `Flowmaps: ${String(i).repeat(280)}` }));
+  const fake = await fakeServer(t, { hint: () => ({ flows, known: true }) });
+  const repo = makeRepo(t, { files: { "src/orders.ts": "a\n" } });
+  // Without the room kept for it, the three 291-character lines and the planning line would come to 1,135.
+  const text = contextOf(await runHook("read", planMode(readInput(path.join(repo.dir, "src/orders.ts")), repo.dir), hookDeps(t, fake)));
+  const lines = text.split("\n");
+  assert.ok(text.length <= 1000, `${text.length}`);
+  assert.equal(lines[0], PLANNING_LINE);
+  assert.equal(lines.length, 3);
 });
 
 test("writing a plan or spec Markdown file is a planning signal; other writes aren't", async (t) => {

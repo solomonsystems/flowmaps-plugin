@@ -100,6 +100,26 @@ test("look-alikes are no push: other commands, quoted text, substitutions and he
     'cd "$W" && git push',
   ];
   for (const command of lookalikes) assert.equal(pushes(command), null, command);
+  // Pushes that send no new work, and help.
+  const noWork = [
+    "git push --dry-run",
+    "git push -n origin feature",
+    "git push -nu origin feature",
+    "git push --help",
+    "git push -h",
+    "git push --delete origin old",
+    "git push -d origin old",
+    "git push --tags",
+    "git push origin --tags",
+    "gh pr create --help",
+    "gh pr create -h",
+    "gh pr create --dry-run --fill",
+  ];
+  for (const command of noWork) assert.equal(pushes(command), null, command);
+  assert.deepEqual(pushes("git push --dry-run && git push -u origin HEAD"), { kind: "push", dir: CWD });
+  assert.deepEqual(pushes("git push -u -f origin feature -- -n"), { kind: "push", dir: CWD });
+  // gh pr create --web pushes and leaves the pull request to the browser.
+  assert.deepEqual(pushes("gh pr create --web"), { kind: "push", dir: CWD });
   assert.equal(pushCommand("git push", "relative"), null);
   // A command that doesn't lex is read only up to its first quote.
   assert.deepEqual(pushes('git push && echo "unclosed'), { kind: "push", dir: CWD });
