@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync, utimesSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { NO_PR_YET } from "../lib/ask.mjs";
@@ -355,6 +355,8 @@ test("a tree lock that can't be had in time means no ask, so the 20-ask ceiling 
   mkdirSync(sessions, { recursive: true });
   const file = `${createHash("sha256").update("session-1").digest("hex").slice(0, 32)}.json`;
   writeFileSync(path.join(sessions, `${file}.lock`), "held by another hook");
+  // Held by a live hook: dated ahead, so a slow run never sees it go stale mid-test.
+  utimesSync(path.join(sessions, `${file}.lock`), new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
   assert.equal(await runHook("push", toolInput("PostToolUse", repo.dir, "git push", {}), deps), null);
   assert.equal(pushCalls(fake).length, 1);
 });
